@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Code Review Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body class="bg-slate-950 text-white font-sans h-screen flex flex-col">
+
+    <header class="bg-slate-900 p-4 border-b border-slate-800 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl">🤖</span>
+            <h1 class="text-xl font-bold">AI Code Review & Rewrite Agent</h1>
+        </div>
+        <div class="text-xs text-slate-500">Llama 3.3 70B • Groq Inference</div>
+    </header>
+
+    <main class="flex-1 p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-hidden">
+        
+        <section class="flex flex-col gap-4">
+            <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex-1 flex flex-col">
+                <div class="flex justify-between mb-2">
+                    <label class="font-semibold text-sm text-slate-300">Input Code</label>
+                    <select id="language" class="bg-slate-800 text-xs p-1 rounded border border-slate-700">
+                        <option value="python">Python</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="java">Java</option>
+                        <option value="cpp">C++</option>
+                    </select>
+                </div>
+                
+                <textarea id="codeInput" class="flex-1 bg-slate-950 p-4 font-mono text-sm rounded border border-slate-800 focus:border-blue-500 outline-none resize-none" placeholder="// Paste your code here..."></textarea>
+
+                <div class="mt-4">
+                    <div class="text-xs font-semibold text-slate-400 mb-2 uppercase">Focus Areas</div>
+                    <div class="flex gap-3 text-sm">
+                        <label class="flex items-center gap-2"><input type="checkbox" class="focus-chk" value="Bugs" checked> Bugs</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" class="focus-chk" value="Security" checked> Security</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" class="focus-chk" value="Performance" checked> Performance</label>
+                    </div>
+                </div>
+
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                    <button onclick="analyzeCode()" class="bg-blue-600 hover:bg-blue-500 py-3 rounded-lg font-bold transition">Analyze Code</button>
+                    <button onclick="analyzeCode(true)" class="bg-purple-600 hover:bg-purple-500 py-3 rounded-lg font-bold transition">Fix & Rewrite</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-4 overflow-hidden">
+            
+            <div class="grid grid-cols-4 gap-2 h-20">
+                <div class="bg-red-950/30 border border-red-900/50 rounded-lg flex flex-col items-center justify-center">
+                    <span class="text-[10px] text-red-400 font-bold uppercase tracking-wider">Critical</span>
+                    <span id="cnt-critical" class="text-2xl font-bold text-red-500">0</span>
+                </div>
+                <div class="bg-orange-950/30 border border-orange-900/50 rounded-lg flex flex-col items-center justify-center">
+                    <span class="text-[10px] text-orange-400 font-bold uppercase tracking-wider">High</span>
+                    <span id="cnt-high" class="text-2xl font-bold text-orange-500">0</span>
+                </div>
+                <div class="bg-yellow-950/30 border border-yellow-900/50 rounded-lg flex flex-col items-center justify-center">
+                    <span class="text-[10px] text-yellow-400 font-bold uppercase tracking-wider">Medium</span>
+                    <span id="cnt-medium" class="text-2xl font-bold text-yellow-500">0</span>
+                </div>
+                <div class="bg-blue-950/30 border border-blue-900/50 rounded-lg flex flex-col items-center justify-center">
+                    <span class="text-[10px] text-blue-400 font-bold uppercase tracking-wider">Low</span>
+                    <span id="cnt-low" class="text-2xl font-bold text-blue-500">0</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 rounded-xl border border-slate-800 flex-1 flex flex-col overflow-hidden relative">
+                <div class="flex border-b border-slate-800">
+                    <button onclick="showTab('review')" id="tab-review" class="px-4 py-2 text-sm font-semibold border-b-2 border-blue-500 text-white">Review Analysis</button>
+                    <button onclick="showTab('rewrite')" id="tab-rewrite" class="px-4 py-2 text-sm font-semibold text-slate-400 hover:text-white">Rewritten Code</button>
+                </div>
+
+                <div id="view-review" class="p-4 overflow-y-auto prose prose-invert prose-sm max-w-none h-full">
+                    <p class="text-slate-500 italic">Analysis results will appear here...</p>
+                </div>
+
+                <div id="view-rewrite" class="hidden h-full flex flex-col">
+                    <div class="bg-slate-950 p-2 flex justify-end border-b border-slate-800">
+                        <button onclick="copyToClipboard()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1 rounded text-white transition">Copy Code</button>
+                    </div>
+                    <pre class="h-full overflow-y-auto p-4 m-0"><code id="code-display" class="language-python"># Rewritten code will appear here...</code></pre>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Tab Switching Logic
+        function showTab(tab) {
+            document.getElementById('view-review').classList.add('hidden');
+            document.getElementById('view-rewrite').classList.add('hidden');
+            document.getElementById('tab-review').classList.replace('text-white', 'text-slate-400');
+            document.getElementById('tab-review').classList.remove('border-b-2', 'border-blue-500');
+            document.getElementById('tab-rewrite').classList.replace('text-white', 'text-slate-400');
+            document.getElementById('tab-rewrite').classList.remove('border-b-2', 'border-blue-500');
+
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-${tab}`).classList.replace('text-slate-400', 'text-white');
+            document.getElementById(`tab-${tab}`).classList.add('border-b-2', 'border-blue-500');
+        }
+
+        async function analyzeCode(isRewrite = false) {
+            const code = document.getElementById('codeInput').value;
+            const language = document.getElementById('language').value;
+            const focusAreas = Array.from(document.querySelectorAll('.focus-chk:checked')).map(el => el.value);
+
+            if (!code.trim()) return alert("Please enter some code first.");
+            
+            if(isRewrite) focusAreas.push("Rewrite and Optimize");
+
+            const reviewContainer = document.getElementById('view-review');
+            reviewContainer.innerHTML = '<div class="flex items-center justify-center h-full text-blue-400 animate-pulse">Analyzing Code with Llama 3.3...</div>';
+
+            try {
+                const res = await fetch('/api/review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code, language, focus_areas: focusAreas })
+                });
+
+                const data = await res.json();
+                
+                // Update Counts
+                document.getElementById('cnt-critical').innerText = data.counts.critical;
+                document.getElementById('cnt-high').innerText = data.counts.high;
+                document.getElementById('cnt-medium').innerText = data.counts.medium;
+                document.getElementById('cnt-low').innerText = data.counts.low;
+
+                // Render Markdown Review
+                reviewContainer.innerHTML = marked.parse(data.review);
+                
+                // Extract Code Block for the "Rewritten Code" tab
+                const codeMatch = data.review.match(/```(?:python|java|javascript|cpp)?\s*([\s\S]*?)```/);
+                if (codeMatch) {
+                    const cleanCode = codeMatch[1];
+                    const codeDisplay = document.getElementById('code-display');
+                    codeDisplay.textContent = cleanCode;
+                    codeDisplay.className = `language-${language}`;
+                    hljs.highlightElement(codeDisplay);
+                }
+
+                // If user clicked "Fix & Rewrite", auto-switch tab
+                if(isRewrite) showTab('rewrite');
+
+            } catch (err) {
+                reviewContainer.innerHTML = `<div class="text-red-500">Error: ${err.message}</div>`;
+            }
+        }
+
+        function copyToClipboard() {
+            const code = document.getElementById('code-display').textContent;
+            navigator.clipboard.writeText(code);
+            alert("Copied to clipboard!");
+        }
+    </script>
+</body>
+</html>
